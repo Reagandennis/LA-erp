@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { SERVICE_COUNTRIES, SERVICE_COUNTRY_CODES } from '@/lib/service-catalog';
+import DualClock from '@/app/ui/dual-clock';
 import { isServiceCountry, normalizeClientCode, referenceMonth, referenceNumber } from '@/lib/trip-reference';
 
 import RichTextEditor from '../_components/rich-text-editor';
@@ -289,6 +290,7 @@ export default function TripBuilder({
                     </option>
                   ))}
                 </select>
+                <DualClock country={country} />
               </Field>
               {!trip && (
                 <Field label="Reference">

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { useConfirm } from '@/app/ui/confirm-dialog';
 import { APP_LOCALE } from '@/lib/locale';
-import { SERVICE_CATEGORIES } from '@/lib/service-catalog';
+import { SERVICE_CATEGORIES, matchesSearch } from '@/lib/service-catalog';
 import {
   type ResourceKind,
   type TripResourceSummary,
@@ -86,21 +86,27 @@ const STATUS_TONE = {
 /** One vendor's catalog for the country, and the form that stages a service from it. */
 function VendorStager({
   vendor,
+  initialProductId = '',
   tripDates,
   headcount,
   busy,
   onStage,
 }: {
   vendor: VendorOption;
+  /** A service found by the search, chosen already. */
+  initialProductId?: string;
   tripDates: { start: string; end: string };
   headcount: number;
   busy: boolean;
   onStage: (input: { vendorId: number; productId: number; startDate: string | null; endDate: string | null; quantity: number }) => Promise<boolean>;
 }) {
-  const [productId, setProductId] = useState('');
+  const [productId, setProductId] = useState(initialProductId);
   const [start, setStart] = useState(tripDates.start);
   const [end, setEnd] = useState(tripDates.end);
-  const [quantity, setQuantity] = useState('1');
+  const [quantity, setQuantity] = useState(() => {
+    const first = vendor.services.find((candidate) => String(candidate.productId) === initialProductId);
+    return first?.kind === 'personnel' ? String(Math.max(1, headcount)) : '1';
+  });
   const service = vendor.services.find((candidate) => String(candidate.productId) === productId) ?? null;
 
   const groups = useMemo(() => {
@@ -241,6 +247,9 @@ export default function TripResourcesPanel({
   const [options, setOptions] = useState<PoolOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [vendorId, setVendorId] = useState<number | null>(null);
+  /** The service the search found, preselected in its vendor's form. */
+  const [foundProductId, setFoundProductId] = useState('');
+  const [serviceQuery, setServiceQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -325,6 +334,16 @@ export default function TripResourcesPanel({
   // The trip's own country first, then every country with an approved vendor.
   const countries = [...new Set([...(trip.country ? [trip.country] : []), ...(options?.countries ?? [])])];
   const vendors = options?.vendors ?? [];
+  // Every matching service across the country's vendors; a vendor's name finds all of its services.
+  const found = serviceQuery.trim()
+    ? vendors.flatMap((vendor) =>
+        vendor.services
+          .filter((service) =>
+            matchesSearch([service.name, service.code, service.category, service.serviceClass, service.unitOfMeasure, vendor.name], serviceQuery),
+          )
+          .map((service) => ({ vendor, service })),
+      )
+    : null;
 
   return (
     <section className="border-b border-gray-100">
@@ -361,6 +380,8 @@ export default function TripResourcesPanel({
                   onChange={(event) => {
                     setCountry(event.target.value);
                     setVendorId(null);
+                    setFoundProductId('');
+                    setServiceQuery('');
                     setLoadError(null);
                   }}
                   className={`${fieldClass} mt-1`}
@@ -392,6 +413,41 @@ export default function TripResourcesPanel({
                     .
                   </p>
                 ) : (
+                  <>
+                  <input
+                    type="search"
+                    value={serviceQuery}
+                    onChange={(event) => setServiceQuery(event.target.value)}
+                    placeholder={`Search ${vendors.reduce((n, v) => n + v.services.length, 0)} services by name, code or vendor…`}
+                    aria-label="Search services"
+                    className={`${fieldClass} mt-1.5`}
+                  />
+                  {found ? (
+                    <ul className="mt-1.5 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+                      {found.slice(0, 50).map(({ vendor, service }) => (
+                        <li key={`${vendor.id}-${service.productId}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVendorId(vendor.id);
+                              setFoundProductId(String(service.productId));
+                              setServiceQuery('');
+                            }}
+                            className="block w-full px-3 py-2 text-left transition-colors hover:bg-primary/5"
+                          >
+                            <span className="block text-sm font-medium text-gray-900">{service.name}</span>
+                            <span className="block text-[11px] text-gray-500">
+                              {[vendor.name, service.code, service.unitOfMeasure].filter(Boolean).join(' · ')}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                      {found.length === 0 && <li className="px-3 py-3 text-center text-xs text-gray-500">No service matches.</li>}
+                      {found.length > 50 && (
+                        <li className="px-3 py-2 text-center text-[11px] text-gray-400">Showing 50 of {found.length}. Narrow the search.</li>
+                      )}
+                    </ul>
+                  ) : (
                   <ul className="mt-1.5 space-y-1.5">
                     {vendors.map((vendor) => {
                       const expanded = vendorId === vendor.id;
@@ -399,7 +455,10 @@ export default function TripResourcesPanel({
                         <li key={vendor.id} className={`overflow-hidden rounded-xl border ${expanded ? 'border-primary/30 bg-primary/5' : 'border-gray-200 bg-white'}`}>
                           <button
                             type="button"
-                            onClick={() => setVendorId(expanded ? null : vendor.id)}
+                            onClick={() => {
+                              setVendorId(expanded ? null : vendor.id);
+                              setFoundProductId('');
+                            }}
                             aria-expanded={expanded}
                             className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
                           >
@@ -416,7 +475,9 @@ export default function TripResourcesPanel({
                           </button>
                           {expanded && (
                             <VendorStager
+                              key={foundProductId}
                               vendor={vendor}
+                              initialProductId={foundProductId}
                               tripDates={tripDates}
                               headcount={trip.travelers.length}
                               busy={busy === `stage:${vendor.id}`}
@@ -427,6 +488,8 @@ export default function TripResourcesPanel({
                       );
                     })}
                   </ul>
+                  )}
+                  </>
                 )}
               </div>
             </>

@@ -3,6 +3,7 @@
 import { parseDateKey } from '@/lib/date-grid';
 import { APP_LOCALE } from '@/lib/locale';
 import Link from 'next/link';
+import DualClock from '@/app/ui/dual-clock';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -1129,6 +1130,9 @@ export default function ItineraryPageClient({
           </div>
           <span className="hidden text-xs text-gray-500 sm:block">
             {formatRangeBadge(trip.startDate, trip.endDate)}
+          </span>
+          <span className="hidden lg:block">
+            <DualClock country={trip.country} compact />
           </span>
           {canEdit && (
             <button

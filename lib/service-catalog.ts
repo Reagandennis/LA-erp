@@ -47,6 +47,25 @@ export const SERVICE_COUNTRY_CODES: Record<ServiceCountry, string> = {
   Zambia: 'ZMB',
 };
 
+/** Each service country's clock. All ten keep one time zone nationwide. */
+export const SERVICE_COUNTRY_TIME_ZONES: Record<ServiceCountry, string> = {
+  Kenya: 'Africa/Nairobi',
+  Ethiopia: 'Africa/Addis_Ababa',
+  Uganda: 'Africa/Kampala',
+  Tanzania: 'Africa/Dar_es_Salaam',
+  Nigeria: 'Africa/Lagos',
+  'South Africa': 'Africa/Johannesburg',
+  'South Sudan': 'Africa/Juba',
+  Rwanda: 'Africa/Kigali',
+  Ghana: 'Africa/Accra',
+  Zambia: 'Africa/Lusaka',
+};
+
+/** The trip country's time zone, or null for a country outside the list. */
+export function countryTimeZone(country: string | null | undefined): string | null {
+  return country && country in SERVICE_COUNTRY_TIME_ZONES ? SERVICE_COUNTRY_TIME_ZONES[country as ServiceCountry] : null;
+}
+
 /** Standard / Executive / Luxury for vehicles; Level 1 (entry) to Level 3 (senior) for personnel. */
 export const SERVICE_TIERS = ['Standard', 'Executive', 'Luxury', 'Level 1', 'Level 2', 'Level 3'] as const;
 
@@ -141,11 +160,22 @@ export function defaultServiceCategory(eventCategory: string): ServiceCategory |
   }
 }
 
+/**
+ * Whether every word of the search appears somewhere in the fields, in any
+ * order: "suv nbo" finds "Airport Transfer - SUV Executive - Nairobi (NBO)".
+ */
+export function matchesSearch(fields: ReadonlyArray<string | null | undefined>, query: string): boolean {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fields.filter(Boolean).join(' ').toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
 export function serviceMatches(service: ServiceOption, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [service.name, service.code, service.location, service.country, service.serviceClass]
-    .some((value) => value?.toLowerCase().includes(q));
+  return matchesSearch(
+    [service.name, service.code, service.location, service.country, service.serviceClass, service.category, service.subCategory],
+    query,
+  );
 }
 
 // Only the place's name is read (up to the first comma), so "Airport Road" in a

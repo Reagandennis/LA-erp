@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://accounts.google.com https://maps.googleapis.com",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   // Raster map tiles are plain <img> loads, so every basemap host must be listed here.
   "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com " +
     'https://*.tile.openstreetmap.org https://*.tile.opentopomap.org ' +

@@ -9,6 +9,7 @@ import {
   SERVICE_COUNTRIES,
   defaultServiceCategory,
   joinServices,
+  matchesSearch,
   serviceMatches,
   splitServices,
   transportTypeForService,
@@ -239,11 +240,9 @@ export default function ServicePicker({
 
   // Staged for the event's own date first, then the rest of the pool.
   const stagedRows = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return staged
-      .filter(
-        (resource) =>
-          !q || [resource.serviceName, resource.serviceCode, resource.vendorName].some((value) => value?.toLowerCase().includes(q)),
+      .filter((resource) =>
+        matchesSearch([resource.serviceName, resource.serviceCode, resource.vendorName, resource.category, resource.subCategory], query),
       )
       .map((resource) => ({
         resource,
@@ -324,16 +323,14 @@ export default function ServicePicker({
         <div className="mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="space-y-2 border-b border-gray-100 p-2">
             <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Staged resource pool</p>
-            {staged.length > 6 && (
-              <input
-                type="search"
-                autoFocus
-                placeholder="Search the pool…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className={fieldClass}
-              />
-            )}
+            <input
+              type="search"
+              autoFocus
+              placeholder="Search the pool by service, code or vendor…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={fieldClass}
+            />
           </div>
           <ul className="max-h-64 divide-y divide-gray-50 overflow-y-auto">
             {stagedRows.map(({ resource, usage, onDate }) => {
