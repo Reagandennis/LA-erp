@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PUBLIC_PAGE_HEADER, isPublicPage } from '@/lib/public-pages';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session-token';
 
-const protectedPrefixes = ['/dashboard', '/admin', '/modules'];
+const protectedPrefixes = ['/dashboard', '/admin', '/modules', '/account'];
 
 /**
  * Work-device passkeys only work on the one address in WEBAUTHN_ORIGIN, so

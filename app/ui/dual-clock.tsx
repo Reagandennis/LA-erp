@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, useContext, useSyncExternalStore } from 'react';
 
 import { APP_LOCALE } from '@/lib/locale';
 import { countryTimeZone } from '@/lib/service-catalog';
@@ -110,5 +110,57 @@ export default function DualClock({ country, compact = false }: { country: strin
         </p>
       </div>
     </div>
+  );
+}
+
+// ── Per-event times ─────────────────────────────────────────────────────────
+
+const TripCountryContext = createContext<string | null>(null);
+
+/** Gives every event card and editor under it the trip's country. */
+export function TripCountryProvider({ country, children }: { country: string | null; children: ReactNode }) {
+  return <TripCountryContext.Provider value={country}>{children}</TripCountryContext.Provider>;
+}
+
+const noop = () => () => {};
+
+/** The trip country's zone, when it reads differently from the viewer's clock. Null on the server. */
+function useCountryZone(at: number): { country: string; zone: string } | null {
+  const country = useContext(TripCountryContext);
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  const zone = countryTimeZone(country);
+  if (!mounted || !zone || !country) return null;
+  return offsetMinutes(at, zone) === offsetMinutes(at, localTimeZone()) ? null : { country, zone };
+}
+
+/** "· Nigeria 12:00 PM – 1:00 PM" beside an event's time, in the viewer's clock otherwise. */
+export function EventCountryTime({ iso, endIso }: { iso: string | null; endIso?: string | null }) {
+  const at = iso ? Date.parse(iso) : NaN;
+  const found = useCountryZone(Number.isNaN(at) ? 0 : at);
+  if (!found || Number.isNaN(at)) return null;
+  const end = endIso ? Date.parse(endIso) : NaN;
+  const otherDay = dayIn(at, found.zone) !== dayIn(at, localTimeZone());
+  return (
+    <span className="text-[11px] font-semibold normal-case tracking-normal text-primary/80" title={`${found.country} time (${found.zone})`}>
+      · {found.country} {timeIn(at, found.zone)}
+      {!Number.isNaN(end) && ` – ${timeIn(end, found.zone)}`}
+      {otherDay && ` ${dayIn(at, found.zone)}`}
+    </span>
+  );
+}
+
+/** Under a date + time input (the viewer's clock): what that is in the trip's country. */
+export function CountryTimeHint({ date, time }: { date: string; time: string }) {
+  const at = date && time ? new Date(`${date}T${time}`).getTime() : NaN;
+  const found = useCountryZone(Number.isNaN(at) ? 0 : at);
+  if (!found || Number.isNaN(at)) return null;
+  return (
+    <p className="mt-1 text-[11px] text-gray-500">
+      {timeIn(at, localTimeZone())} your time is{' '}
+      <span className="font-semibold text-primary">
+        {timeIn(at, found.zone)} {dayIn(at, found.zone) !== dayIn(at, localTimeZone()) ? `${dayIn(at, found.zone)} ` : ''}in {found.country}
+      </span>{' '}
+      ({cityOf(found.zone)})
+    </p>
   );
 }

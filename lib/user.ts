@@ -188,6 +188,14 @@ export async function getUserByEmail(email: string) {
   });
 }
 
+/** The user who linked this Google account on My account. */
+export async function getUserByGoogleSub(googleSub: string) {
+  return prisma.user.findUnique({
+    where: { googleSub },
+    include: userAccessInclude,
+  });
+}
+
 export async function getUserAccessById(userId: number) {
   const user = await prisma.user.findUnique({
     where: { id: userId },

@@ -1,5 +1,6 @@
 'use client';
 
+import { CountryTimeHint } from '@/app/ui/dual-clock';
 import { APP_LOCALE } from '@/lib/locale';
 import { weekdayOf } from '@/lib/zoned-time';
 
@@ -249,6 +250,7 @@ export default function TransportFields({
             disabled={!editor.date}
             className={`${fieldClass} disabled:opacity-50`}
           />
+          <CountryTimeHint date={editor.date} time={editor.time} />
         </label>
       </div>
 

@@ -55,6 +55,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
   'messaging/stream': "the caller's own live updates",
   presence: 'who is online, for everyone signed in',
   'preferences/world-clocks': "the caller's own preferences",
+  'account/google': "links the caller's own Google account",
   'dashboard/highlights': "the caller's own dashboard",
   'users/mentions': 'colleague names for @mentions, used across modules',
   search: 'checks module and record access itself (lib/search)',

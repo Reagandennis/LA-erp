@@ -3,7 +3,7 @@
 import { parseDateKey } from '@/lib/date-grid';
 import { APP_LOCALE } from '@/lib/locale';
 import Link from 'next/link';
-import DualClock from '@/app/ui/dual-clock';
+import DualClock, { CountryTimeHint, EventCountryTime, TripCountryProvider } from '@/app/ui/dual-clock';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -1078,6 +1078,7 @@ export default function ItineraryPageClient({
         onTripChange: applyTrip,
       }}
     >
+    <TripCountryProvider country={trip.country}>
     <div className="flex min-h-screen flex-col bg-gray-50/50">
       {dialog}
       {verifying && (
@@ -1591,6 +1592,7 @@ export default function ItineraryPageClient({
         </div>
       )}
     </div>
+    </TripCountryProvider>
     </TripPoolProvider>
   );
 }
@@ -1932,7 +1934,8 @@ function EmptyRunCard({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {item.scheduledAt && (
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {formatTimeRange(item.scheduledAt, item.endsAt)}
+                {formatTimeRange(item.scheduledAt, item.endsAt)}{' '}
+                <EventCountryTime iso={item.scheduledAt} endIso={item.endsAt} />
               </span>
             )}
             <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -2002,7 +2005,8 @@ function BookedRow({
           <div className="flex flex-wrap items-baseline gap-x-2">
             {(item.scheduledAt || item.timeLabel) && (
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {bookedLabel(item)}
+                {bookedLabel(item)}{' '}
+                {item.category !== 'flight' && <EventCountryTime iso={item.scheduledAt} endIso={item.endsAt} />}
               </span>
             )}
             {item.providerName && (
@@ -2099,7 +2103,8 @@ function StopCard({
           <div className="flex flex-wrap items-baseline gap-x-2">
             {(item.scheduledAt || item.timeLabel) && (
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {bookedLabel(item)}
+                {bookedLabel(item)}{' '}
+                {item.category !== 'flight' && <EventCountryTime iso={item.scheduledAt} endIso={item.endsAt} />}
               </span>
             )}
             {item.providerName && (
@@ -2332,6 +2337,7 @@ function ItemEditor({
                   disabled={!editor.date}
                   className={`${fieldClass} disabled:opacity-50`}
                 />
+                <CountryTimeHint date={editor.date} time={editor.time} />
               </label>
               <label className="block">
                 <span className={labelClass}>Ends</span>

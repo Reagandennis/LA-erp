@@ -8,6 +8,7 @@ import { groupPeerIds, inGroupWith } from './user-groups';
 import { crewGaps } from './crew-gaps';
 import { addDays, dateKey, parseDateKey } from './date-grid';
 import { prisma } from './prisma';
+import { dayOrder, planDaySync } from './trip-day-sync';
 import { syncCrewGapNotifications } from './trip-notifications';
 import {
   type DayLogKind,
@@ -1286,6 +1287,10 @@ export async function updateTrip(params: {
       if (params.input.travelers) {
         await replaceTripTravelers(tx, existing, params.input.travelers, customerId, params.userId);
       }
+      await syncDaysToDates(tx, existing, {
+        start: params.input.startDate === undefined ? existing.startDate : params.input.startDate,
+        end: params.input.endDate === undefined ? existing.endDate : params.input.endDate,
+      });
     });
   } catch (error) {
     if (error instanceof TripTravelerError) return { error: error.message, status: 400 };
@@ -1782,6 +1787,30 @@ export function tripDatesWithoutDay(
  * A new trip's itinerary opens with one day per date between its start and
  * end, so the planner fills the days in rather than adding them one by one.
  */
+/**
+ * New trip dates reshape the itinerary (lib/trip-day-sync.ts): days now outside
+ * the range go, their events drop into Unscheduled, and each date the range
+ * gained gets a day. Then the days are renumbered in date order.
+ */
+async function syncDaysToDates(
+  tx: Prisma.TransactionClient,
+  existing: TripRecord,
+  after: { start: string | Date | null | undefined; end: string | Date | null | undefined },
+): Promise<void> {
+  const days = existing.days ?? [];
+  const plan = planDaySync({ days, before: { start: existing.startDate, end: existing.endDate }, after });
+  if (!plan) return;
+  const { tripDay } = txClients(tx);
+  for (const day of plan.remove) await tripDay.delete({ where: { id: day.id } });
+  if (plan.add.length > 0) {
+    await tripDay.createMany({
+      data: plan.add.map((dateKey, index) => ({ tripId: existing.id, dateKey, dayNumber: days.length + index + 1 })),
+    });
+  }
+  const current = await tripDay.findMany({ where: { tripId: existing.id }, orderBy: [{ dayNumber: 'asc' }] });
+  await renumberDays(tripDay, dayOrder(current));
+}
+
 async function createDaysForDates(
   tripDay: TripDayCollectionClient,
   tripId: number,

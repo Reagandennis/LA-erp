@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { createSession } from '@/lib/auth';
 import { recordAuditEvent } from '@/lib/audit';
 import { getGoogleClientId, verifyGoogleIdToken } from '@/lib/google-identity';
+import { prisma } from '@/lib/prisma';
 import { isPrismaDatabaseUnavailableError } from '@/lib/prisma-errors';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSessionCookieOptions } from '@/lib/session-token';
-import { getUserByEmail } from '@/lib/user';
+import { getUserByEmail, getUserByGoogleSub } from '@/lib/user';
 import { deviceGateResponse } from '@/lib/work-devices';
 
 const googleSignInSchema = z.object({
@@ -101,7 +102,8 @@ export async function POST(request: NextRequest) {
 
     // Accounts are provisioned by administrators only — a valid Google identity
     // never creates a user here.
-    const user = await getUserByEmail(identity.email);
+    // A Google account linked on My account first, then the same address.
+    const user = (await getUserByGoogleSub(identity.googleSub)) ?? (await getUserByEmail(identity.email));
 
     if (!user) {
       await recordAuditEvent({
@@ -146,6 +148,16 @@ export async function POST(request: NextRequest) {
     // machine has proved it is an approved one.
     if (user.requireApprovedDevice) {
       return await deviceGateResponse(user, 'google');
+    }
+
+    // Signing in by address links the Google account, so it shows on My account.
+    if (!user.googleSub) {
+      await prisma.user
+        .update({
+          where: { id: user.id },
+          data: { googleSub: identity.googleSub, googleEmail: identity.email, googleLinkedAt: new Date() },
+        })
+        .catch((error: unknown) => console.error('[auth/google] linking on sign-in failed:', error));
     }
 
     const { session, token } = await createSession({

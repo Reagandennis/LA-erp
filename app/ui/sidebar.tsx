@@ -335,7 +335,11 @@ export default function Sidebar({ user, modules = [] }: SidebarProps) {
 
       {/* Profile/Footer */}
       <div className="p-3 bg-primary/5 border-t border-primary/5">
-        <div className={`flex items-center gap-3 py-2 ${isCollapsed ? 'justify-center' : 'px-2'}`}>
+        <Link
+          href="/account"
+          title="My account"
+          className={`flex items-center gap-3 py-2 rounded-lg transition-colors hover:bg-primary/10 ${isCollapsed ? 'justify-center' : 'px-2'}`}
+        >
           <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-secondary font-bold text-xs shrink-0 border border-primary/10">
             {user.name.charAt(0)}
           </div>
@@ -345,7 +349,7 @@ export default function Sidebar({ user, modules = [] }: SidebarProps) {
               <p className="text-[9px] font-bold text-primary/40 truncate uppercase tracking-tight">{user.email}</p>
             </div>
           )}
-        </div>
+        </Link>
         <div className={`mt-2 flex ${isCollapsed ? 'justify-center' : 'px-2'}`}>
            <LogoutButton
             variant="ghost"

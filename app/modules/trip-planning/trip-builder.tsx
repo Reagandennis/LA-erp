@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { SERVICE_COUNTRIES, SERVICE_COUNTRY_CODES } from '@/lib/service-catalog';
 import DualClock from '@/app/ui/dual-clock';
+import { planDaySync } from '@/lib/trip-day-sync';
 import { isServiceCountry, normalizeClientCode, referenceMonth, referenceNumber } from '@/lib/trip-reference';
 
 import RichTextEditor from '../_components/rich-text-editor';
@@ -157,6 +158,29 @@ export default function TripBuilder({
       if (Object.keys(body).length === 0) {
         onClose();
         return;
+      }
+      // New dates reshape the itinerary: say what goes before it goes.
+      const plan = planDaySync({
+        days: trip.days,
+        before: { start: dateInputValue(trip.startDate) || null, end: dateInputValue(trip.endDate) || null },
+        after: { start: startDate || null, end: endDate || null },
+      });
+      if (plan && plan.remove.length > 0) {
+        const gone = new Set(plan.remove.map((day) => day.id));
+        const events = trip.items.filter((item) => item.dayId !== null && gone.has(item.dayId)).length;
+        const logs = trip.dayLogs.filter((log) => gone.has(log.dayId)).length;
+        const names = plan.remove.map((day) => `Day ${day.dayNumber}${day.dateKey ? ` (${day.dateKey})` : ''}`).join(', ');
+        const consequences = [
+          events > 0 ? `its ${events} event${events === 1 ? '' : 's'} move to Unscheduled` : null,
+          logs > 0 ? `${logs} shift/odometer line${logs === 1 ? ' is' : 's are'} deleted` : null,
+        ].filter(Boolean);
+        const added = plan.add.length > 0 ? ` ${plan.add.length} new day${plan.add.length === 1 ? ' is' : 's are'} added.` : '';
+        if (
+          (events > 0 || logs > 0) &&
+          !confirm(`The new dates remove ${names}: ${consequences.join(', and ')}.${added} Save anyway?`)
+        ) {
+          return;
+        }
       }
     } else {
       body = { ...fields, clientCode, travelers, items: [] };

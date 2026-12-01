@@ -18,6 +18,11 @@ model User {
   requireApprovedDevice          Boolean                          @default(false)
   dashboardHighlights            String[]                         @default([])
   worldClockZones                String[]                         @default([])
+  /// The Google account linked for "Sign in with Google" (its stable `sub`), set from My account.
+  googleSub                      String?                          @unique
+  /// That Google account's address, shown on My account.
+  googleEmail                    String?
+  googleLinkedAt                 DateTime?
   createdAt                      DateTime                         @default(now())
   updatedAt                      DateTime                         @updatedAt
   userRoles                      UserRole[]
