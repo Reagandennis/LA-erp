@@ -399,7 +399,7 @@ export async function emailTripCompleted(params: {
   if (to.length === 0) throw new EmailError('No admin has an email address.');
 
   const organization = await getOrganizationSettings();
-  const orgName = organization.companyName || 'Our company';
+  const orgName = organization.companyName || 'GeoSecure Travel';
   const green = '#059669';
   const e = escapeEmailHtml;
 

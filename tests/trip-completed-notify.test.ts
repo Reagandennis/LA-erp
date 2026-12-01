@@ -8,7 +8,7 @@ vi.mock('@/lib/email', async (importOriginal) => ({
   sendEmail,
   isEmailConfigured: () => true,
 }));
-vi.mock('@/lib/organization', () => ({ getOrganizationSettings: async () => ({ companyName: 'Lady Askari' }) }));
+vi.mock('@/lib/organization', () => ({ getOrganizationSettings: async () => ({ companyName: null }) }));
 vi.mock('@/lib/document-pdf', () => ({}));
 
 const findMany = vi.fn();
@@ -95,6 +95,7 @@ describe('trip completed notification', () => {
     expect(sent.html).toContain('Ops &lt;Lead&gt;');
     expect(sent.html).toContain('Acme &lt;Ltd&gt;');
     expect(sent.html).toContain('2/3');
+    expect(sent.html).toContain('GeoSecure Travel');
     expect(sent.html).toContain('closeout report has not been filed');
     if (process.env.EMAIL_PREVIEW_OUT) (await import('node:fs')).writeFileSync(process.env.EMAIL_PREVIEW_OUT, sent.html);
   });
