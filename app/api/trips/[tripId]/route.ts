@@ -4,6 +4,7 @@ import { recordAuditEvent } from '@/lib/audit';
 import { ADMIN_ROLE_NAME } from '@/lib/rbac';
 import { API_ACCESS } from '@/lib/api-access';
 import { requireModuleRequest } from '@/lib/request-auth';
+import { notifyTripCompleted } from '@/lib/trip-completed-notify';
 import { tripForViewer } from '@/lib/trip-costs';
 import { deleteTrip, getTripForUser, updateTrip } from '@/lib/trips';
 import { userHasRole } from '@/lib/user';
@@ -96,6 +97,14 @@ export async function PATCH(
       },
       request,
     });
+    if (status === 'Completed') {
+      // Not awaited: the admins' email must not hold up the save.
+      void notifyTripCompleted({
+        trip: result,
+        actor: { id: auth.user.id, name: auth.user.name },
+        origin: request.nextUrl.origin,
+      });
+    }
   }
   // The edit form sends a status change along with other edits; log both.
   if (!statusChanged || Object.keys(otherChanges).length > 0) {

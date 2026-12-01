@@ -354,3 +354,155 @@ export async function emailFuelCardLow(params: {
   await sendEmail({ to, subject: `Fuel card low: ${params.card.name} at ${formatKes(params.balance)}`, html });
   return { to };
 }
+
+/** What the trip-completed email reports (lib/trip-completed-notify.ts). */
+export interface TripCompletedSummary {
+  days: number;
+  events: number;
+  eventsDone: number;
+  travellers: number;
+  logEntries: number;
+  escalations: number;
+  drivers: string[];
+  officers: string[];
+  vehicles: string[];
+  /** Summed from the vehicles' day odometers; null when none were logged. */
+  kilometres: number | null;
+  closeoutFiled: boolean;
+}
+
+/**
+ * Tells the admins a trip was marked Completed: the trip's key facts, what was
+ * delivered, anything that still needs them, and a button to the trip.
+ * Throws {@link EmailError} when nobody has an address or delivery fails.
+ */
+export async function emailTripCompleted(params: {
+  recipients: { name: string; email: string }[];
+  trip: {
+    reference: string;
+    title: string;
+    customer: string;
+    country: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    owner: string | null;
+    createdBy: string;
+    sourceQuote: string | null;
+  };
+  summary: TripCompletedSummary;
+  completedBy: string;
+  completedAt: Date;
+  tripUrl: string;
+}): Promise<{ to: string[] }> {
+  const { trip, summary } = params;
+  const to = params.recipients.map((r) => r.email.trim()).filter(Boolean);
+  if (to.length === 0) throw new EmailError('No admin has an email address.');
+
+  const organization = await getOrganizationSettings();
+  const orgName = organization.companyName || 'Our company';
+  const green = '#059669';
+  const e = escapeEmailHtml;
+
+  const dates =
+    trip.startDate || trip.endDate ? `${formatDate(trip.startDate)} – ${formatDate(trip.endDate)}` : 'Dates not set';
+  const completedAt = params.completedAt.toLocaleString(APP_LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const fact = (label: string, value: string | null) =>
+    value
+      ? `<tr>
+          <td style="padding:7px 14px;border-top:1px solid #eef0f3;color:#6b7280;font-size:13px;white-space:nowrap;vertical-align:top;width:120px;">${e(label)}</td>
+          <td style="padding:7px 14px;border-top:1px solid #eef0f3;color:#111827;font-size:13px;">${e(value)}</td>
+        </tr>`
+      : '';
+
+  const tile = (value: string, label: string) => `
+    <td width="25%" align="center" style="padding:4px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0fdf4;border:1px solid #d1fae5;border-radius:10px;">
+        <tr><td align="center" style="padding:12px 4px 2px;font-size:20px;font-weight:700;color:#065f46;">${e(value)}</td></tr>
+        <tr><td align="center" style="padding:0 4px 11px;font-size:11px;color:#047857;text-transform:uppercase;letter-spacing:0.5px;">${e(label)}</td></tr>
+      </table>
+    </td>`;
+
+  const fourth =
+    summary.kilometres != null
+      ? tile(summary.kilometres.toLocaleString(APP_LOCALE), 'Km driven')
+      : tile(summary.logEntries.toLocaleString(APP_LOCALE), summary.logEntries === 1 ? 'Log entry' : 'Log entries');
+
+  const crewLine = (label: string, names: string[]) =>
+    names.length > 0
+      ? `<tr><td style="padding:3px 14px 3px 0;color:#6b7280;font-size:13px;white-space:nowrap;vertical-align:top;">${e(label)}</td><td style="padding:3px 0;color:#111827;font-size:13px;">${e(names.join(', '))}</td></tr>`
+      : '';
+  const crew = [
+    crewLine('Drivers', summary.drivers),
+    crewLine('Officers', summary.officers),
+    crewLine('Vehicles', summary.vehicles),
+  ].join('');
+
+  const attention: string[] = [];
+  if (summary.events > summary.eventsDone) {
+    const open = summary.events - summary.eventsDone;
+    attention.push(`${open} itinerary ${open === 1 ? 'event was' : 'events were'} not ticked off as done.`);
+  }
+  if (summary.escalations > 0) {
+    attention.push(
+      `${summary.escalations} log ${summary.escalations === 1 ? 'entry was' : 'entries were'} escalated during the trip.`,
+    );
+  }
+  if (!summary.closeoutFiled) attention.push('The closeout report has not been filed yet.');
+
+  const attentionHtml =
+    attention.length > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;">
+          <tr><td style="padding:12px 16px 4px;font-size:13px;font-weight:700;color:#92400e;">Worth a look</td></tr>
+          ${attention.map((line) => `<tr><td style="padding:2px 16px;font-size:13px;color:#78350f;">&bull;&nbsp; ${e(line)}</td></tr>`).join('')}
+          <tr><td style="padding:0 0 10px;"></td></tr>
+        </table>`
+      : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;background:#f0fdf4;border:1px solid #d1fae5;border-radius:10px;">
+          <tr><td style="padding:12px 16px;font-size:13px;color:#065f46;">Every event was ticked off, nothing was escalated, and the closeout report is filed.</td></tr>
+        </table>`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">
+      <span style="display:inline-block;background:#d1fae5;color:#065f46;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.3px;">&#10003; COMPLETED</span>
+    </p>
+    <p style="margin:0 0 16px;"><strong>${e(params.completedBy)}</strong> marked trip <strong>${e(trip.reference)}</strong> as completed on ${e(completedAt)}.</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;border-collapse:separate;overflow:hidden;">
+      <tr><td colspan="2" style="padding:12px 14px;background:#f9fafb;">
+        <div style="font-size:15px;font-weight:700;color:#111827;">${e(trip.title)}</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px;">${e(trip.reference)}${trip.country ? ` &middot; ${e(trip.country)}` : ''}</div>
+      </td></tr>
+      ${fact('Client', trip.customer)}
+      ${fact('Dates', dates)}
+      ${fact('Trip owner', trip.owner)}
+      ${fact('Created by', trip.createdBy)}
+      ${fact('From quote', trip.sourceQuote)}
+      ${fact('Completed by', params.completedBy)}
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 4px;">
+      <tr>
+        ${tile(String(summary.days), summary.days === 1 ? 'Day' : 'Days')}
+        ${tile(`${summary.eventsDone}/${summary.events}`, 'Events done')}
+        ${tile(String(summary.travellers), summary.travellers === 1 ? 'Traveller' : 'Travellers')}
+        ${fourth}
+      </tr>
+    </table>
+
+    ${crew ? `<p style="margin:16px 0 6px;font-size:13px;font-weight:700;color:#111827;">Crew on the trip</p><table role="presentation" cellpadding="0" cellspacing="0">${crew}</table>` : ''}
+
+    ${attentionHtml}
+
+    <p style="margin:16px 0 8px;">Open the trip to review the itinerary and trip log${summary.closeoutFiled ? '' : ', and to file the closeout report'}.</p>`;
+
+  const html = renderEmailLayout({
+    title: `Trip completed: ${trip.reference}`,
+    bodyHtml,
+    organizationName: orgName,
+    accentColor: green,
+    cta: { label: 'Open the trip in LA-ERP', url: params.tripUrl },
+  });
+
+  await sendEmail({ to, subject: `✓ Trip completed: ${trip.reference} · ${trip.customer}`, html });
+  return { to };
+}

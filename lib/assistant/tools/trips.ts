@@ -3,6 +3,7 @@ import 'server-only';
 import { airportTimeZone } from '@/lib/airports';
 import { crewGapLabel, crewGaps } from '@/lib/crew-gaps';
 import { SERVICE_COUNTRIES } from '@/lib/service-catalog';
+import { notifyTripCompleted } from '@/lib/trip-completed-notify';
 import { canSeeTripCosts, tripForViewer } from '@/lib/trip-costs';
 import { type CrewOption, listCrewOptions } from '@/lib/trip-crew';
 import { isServiceCountry } from '@/lib/trip-reference';
@@ -518,6 +519,9 @@ const updateTripTool: ToolDefinition = {
         metadata: { ...metadata, from: before.status, to: after.status },
         request: ctx.request,
       });
+      if (after.status === 'Completed') {
+        void notifyTripCompleted({ trip: after, actor: { id: ctx.userId, name: ctx.userName }, origin: ctx.request.nextUrl.origin });
+      }
     }
     if (!changed.status || Object.keys(changed).length > 1) {
       await audit({ action: 'trip.updated', entityType: 'trip', entityId: String(id), actorUserId: ctx.userId, metadata, request: ctx.request });
