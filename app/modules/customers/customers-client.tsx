@@ -20,8 +20,19 @@ import { useSyncedState } from '@/app/ui/use-synced-state';
 
 // --- Config mirrored from lib/crm.ts (server-only module; types import fine, values don't) ---
 
-const ENTITIES = ['LADYASKARI LIMITED', 'LIONESS ALLIANCE', 'STARLLWART'] as const;
+// Stored codes must match CUSTOMER_ENTITIES in lib/crm.ts; labels are what users see.
+const ENTITIES = ['LADYASKARI', 'LIONESS', 'STARLLWART'] as const;
 type Entity = (typeof ENTITIES)[number];
+
+const ENTITY_LABELS: Record<string, string> = {
+  LADYASKARI: 'Ladyaskari Limited',
+  LIONESS: 'Lioness Alliance',
+  STARLLWART: 'Stalwart',
+};
+
+function entityLabel(entity: string) {
+  return ENTITY_LABELS[entity] ?? entity;
+}
 
 const ENTITY_STYLES: Record<string, { badge: string; dot: string }> = {
   LADYASKARI: { badge: 'bg-primary/10 text-primary', dot: 'bg-primary' },
@@ -408,7 +419,7 @@ export default function CustomersClient({
                     : 'bg-white text-gray-500 border border-gray-200 hover:bg-gray-100'
                 }`}
               >
-                {entity === 'All' ? 'All entities' : entity}
+                {entity === 'All' ? 'All entities' : entityLabel(entity)}
               </button>
             ))}
             <span className="mx-1 hidden h-6 w-px bg-gray-200 sm:block" />
@@ -692,7 +703,7 @@ function DealCard({ deal, onOpen }: { deal: DealSummary; onOpen: () => void }) {
       <div className="mt-2 flex items-center gap-2">
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-white ${style.dot}`}
-          title={deal.customer.entity}
+          title={entityLabel(deal.customer.entity)}
         >
           {initials(deal.customer.name)}
         </span>
@@ -827,7 +838,7 @@ function DealDrawer({
               <h2 className="truncate text-xl font-bold">{deal.title}</h2>
               <button type="button" onClick={onOpenCustomer} className="mt-1 flex items-center gap-1.5 text-sm text-white/70 hover:text-white">
                 <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                {deal.customer.name} · {deal.customer.entity} →
+                {deal.customer.name} · {entityLabel(deal.customer.entity)} →
               </button>
             </div>
             <button type="button" onClick={onClose} className="rounded-lg bg-white/10 p-2 hover:bg-white/20" aria-label="Close">
@@ -1057,7 +1068,7 @@ function AccountsList({
                     </div>
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${style.badge}`}>
-                    {customer.entity}
+                    {entityLabel(customer.entity)}
                   </span>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -1191,7 +1202,7 @@ function CustomerDrawer({
             </button>
           </div>
           <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-            <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">{customer.entity}</span>
+            <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">{entityLabel(customer.entity)}</span>
             {account && (
               <div className="text-right">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-white/50">Open balance</p>
@@ -1214,7 +1225,7 @@ function CustomerDrawer({
                 <label className={labelClass}>Entity</label>
                 <select value={draft.entity} onChange={(e) => setDraft((d) => ({ ...d, entity: e.target.value }))} className={inputClass}>
                   {ENTITIES.map((entity) => (
-                    <option key={entity} value={entity}>{entity}</option>
+                    <option key={entity} value={entity}>{entityLabel(entity)}</option>
                   ))}
                 </select>
               </div>
@@ -1838,7 +1849,7 @@ function NewDealModal({
             <option value={0}>Client *</option>
             {customers.map((customer) => (
               <option key={customer.id} value={customer.id}>
-                {customer.name} ({customer.entity})
+                {customer.name} ({entityLabel(customer.entity)})
               </option>
             ))}
           </select>
@@ -2009,7 +2020,7 @@ function NewCustomerModal({
           />
           <select value={draft.entity} onChange={(e) => setDraft((d) => ({ ...d, entity: e.target.value }))} className={inputClass}>
             {ENTITIES.map((entity) => (
-              <option key={entity} value={entity}>{entity}</option>
+              <option key={entity} value={entity}>{entityLabel(entity)}</option>
             ))}
           </select>
           <input

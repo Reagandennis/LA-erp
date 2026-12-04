@@ -23,7 +23,7 @@ export type FuelCardEntity = (typeof FUEL_CARD_ENTITIES)[number];
 export const FUEL_CARD_ENTITY_LABELS: Record<FuelCardEntity, string> = {
   LADYASKARI: 'Lady Askari',
   LIONESS: 'Lioness Alliance',
-  STARLLWART: 'Starllwart',
+  STARLLWART: 'Stalwart',
 };
 
 /** Top-up: money loaded, always positive. Adjustment: a correction either way, to match the provider's statement. */
